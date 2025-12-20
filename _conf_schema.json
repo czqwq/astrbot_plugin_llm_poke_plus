@@ -49,6 +49,13 @@
     "hint": "机器人响应戳一戳事件的最小间隔时间(秒)，防止过于频繁地响应",
     "default": 3.0
   },
+  "cooldown_mode": {
+    "description": "冷却模式",
+    "type": "string",
+    "hint": "设置冷却时间的计算方式：'individual'表示按用户独立计算，'group'表示按群组共享计算",
+    "default": "individual",
+    "enum": ["individual", "group"]
+  },
   "poke_interval": {
     "description": "反戳动作间隔时间",
     "type": "float",

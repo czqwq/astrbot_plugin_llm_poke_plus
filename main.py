@@ -25,6 +25,9 @@ class LLMPokePlugin(Star):
         # 用户戳一戳时间戳记录
         self.user_poke_timestamps = {}
         
+        # 群组戳一戳时间戳记录
+        self.group_poke_timestamps = {}
+        
         # 从配置文件加载配置
         self.trigger_probability = config.get("trigger_probability", 1.0)  
         self.enabled_groups = config.get("enabled_groups", [])
@@ -40,6 +43,9 @@ class LLMPokePlugin(Star):
         # --- 添加特权用户配置 ---
         self.privileged_users = [str(uid) for uid in config.get("privileged_users", [])]
         # ---------------------
+        
+        # 冷却模式配置
+        self.cooldown_mode = config.get("cooldown_mode", "individual")  # individual 或 group
         
         # 概率配置
         self.normal_reply_probability = config.get("normal_reply_probability", 0.3)
@@ -144,22 +150,45 @@ class LLMPokePlugin(Star):
             
         # 检查冷却时间
         now = time.time()
-        if sender_id in self.user_poke_timestamps:
-            last_poke_time = self.user_poke_timestamps[sender_id][-1] if self.user_poke_timestamps[sender_id] else 0
-            if now - last_poke_time < self.response_interval:
-                logger.info(f"用户 {sender_id} 的戳一戳操作在冷却期内 ({self.response_interval}秒)，本次不响应。")
-                return  # 在冷却期内，不执行任何操作
+        if self.cooldown_mode == "individual":
+            # 按用户独立计算冷却时间
+            if sender_id in self.user_poke_timestamps:
+                last_poke_time = self.user_poke_timestamps[sender_id][-1] if self.user_poke_timestamps[sender_id] else 0
+                if now - last_poke_time < self.response_interval:
+                    logger.info(f"用户 {sender_id} 的戳一戳操作在冷却期内 ({self.response_interval}秒)，本次不响应。")
+                    return  # 在冷却期内，不执行任何操作
+        else:  # group mode
+            # 按群组共享计算冷却时间
+            if group_id and group_id in self.group_poke_timestamps:
+                last_poke_time = self.group_poke_timestamps[group_id][-1] if self.group_poke_timestamps[group_id] else 0
+                if now - last_poke_time < self.response_interval:
+                    logger.info(f"群 {group_id} 的戳一戳操作在冷却期内 ({self.response_interval}秒)，本次不响应。")
+                    return  # 在冷却期内，不执行任何操作
         
         # 记录戳一戳时间戳
-        if sender_id not in self.user_poke_timestamps:
-            self.user_poke_timestamps[sender_id] = []
-        self.user_poke_timestamps[sender_id].append(now)
-        
-        # 清理3分钟前的记录
-        three_minutes_ago = now - 3 * 60
-        self.user_poke_timestamps[sender_id] = [
-            t for t in self.user_poke_timestamps[sender_id] if t > three_minutes_ago
-        ]
+        if self.cooldown_mode == "individual":
+            # 按用户记录时间戳
+            if sender_id not in self.user_poke_timestamps:
+                self.user_poke_timestamps[sender_id] = []
+            self.user_poke_timestamps[sender_id].append(now)
+            
+            # 清理3分钟前的记录
+            three_minutes_ago = now - 3 * 60
+            self.user_poke_timestamps[sender_id] = [
+                t for t in self.user_poke_timestamps[sender_id] if t > three_minutes_ago
+            ]
+        else:  # group mode
+            # 按群组记录时间戳
+            if group_id:
+                if group_id not in self.group_poke_timestamps:
+                    self.group_poke_timestamps[group_id] = []
+                self.group_poke_timestamps[group_id].append(now)
+                
+                # 清理3分钟前的记录
+                three_minutes_ago = now - 3 * 60
+                self.group_poke_timestamps[group_id] = [
+                    t for t in self.group_poke_timestamps[group_id] if t > three_minutes_ago
+                ]
         
         # 根据概率决定是否使用普通回复还是LLM回复
         if random.random() < self.normal_reply_probability:
