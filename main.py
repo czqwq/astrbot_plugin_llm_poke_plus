@@ -12,7 +12,7 @@ import json
 
 @register(
     "astrbot_plugin_llm_poke_plus",
-    "和泉智宏",
+    "czqwq",
     "调用LLM的戳一戳回复插件",
     "1.4", 
     "https://github.com/czqwq/astrbot_plugin_llm_poke_plus",
@@ -36,6 +36,10 @@ class LLMPokePlugin(Star):
         # 确保黑名单id转为字符串，方便比对
         self.blacklisted_users = [str(uid) for uid in config.get("blacklisted_users", [])]
         # -----------------------------
+        
+        # --- 添加特权用户配置 ---
+        self.privileged_users = [str(uid) for uid in config.get("privileged_users", [])]
+        # ---------------------
         
         # 概率配置
         self.normal_reply_probability = config.get("normal_reply_probability", 0.3)
@@ -116,8 +120,11 @@ class LLMPokePlugin(Star):
                 # logger.debug("群聊戳一戳已禁用") 
                 return
             
-            # 原有的群白名单逻辑
-            if self.enabled_groups and str(group_id) not in [str(g) for g in self.enabled_groups]:
+            # 检查是否为特权用户
+            is_privileged = str(sender_id) in self.privileged_users
+            
+            # 原有的群白名单逻辑，但特权用户不受限制
+            if self.enabled_groups and str(group_id) not in [str(g) for g in self.enabled_groups] and not is_privileged:
                 return
         else:
             # 是私聊消息

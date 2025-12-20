@@ -34,6 +34,15 @@
     },
     "default": []
   },
+  "privileged_users": {
+    "description": "特权用户列表",
+    "type": "list",
+    "hint": "填入特权用户ID(QQ号)，特权用户在任意群聊中都可以触发戳一戳功能，不受白名单限制",
+    "items": {
+      "type": "string"
+    },
+    "default": []
+  },
   "response_interval": {
     "description": "戳一戳响应间隔时间",
     "type": "float",
